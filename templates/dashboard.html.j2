@@ -1,0 +1,326 @@
+<!doctype html>
+{% set page_title = "Industrial Sensor Health Dashboard" -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page_title }} | {{ dataset }}</title>
+  <style>
+    /* ── Tokens ───────────────────────────────────────────── */
+    :root {
+      --graphite: #161c20;
+      --steel: #303a40;
+      --brass: #d0a268;
+      --accent-blue:   #2563eb;
+      --accent-teal:   #0d9488;
+      --accent-violet: #7c3aed;
+      --accent-orange: #ea580c;
+      --accent-rose:   #e11d48;
+      --accent-amber:  #d97706;
+      --accent-green:  #16a34a;
+      --surface-0: #edf0f1;
+      --surface-1: #ffffff;
+      --surface-2: #f1f5f9;
+      --border:    #d7dee1;
+      --text-main: #0f172a;
+      --text-muted:#64748b;
+      color-scheme: light;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--text-main);
+      background: var(--surface-0);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-image:
+        linear-gradient(rgb(46 62 70 / 5%) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(46 62 70 / 5%) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    /* ── Hero header ──────────────────────────────────────── */
+    header {
+      color: #fff;
+      padding: 3.2rem max(1.5rem, calc((100vw - 1340px) / 2)) 2.3rem;
+      border-bottom: 3px solid var(--brass);
+      background-color: var(--graphite);
+      background-image:
+        linear-gradient(90deg, var(--graphite) 8%, rgb(22 28 32 / 55%) 60%, transparent),
+        repeating-linear-gradient(0deg, rgb(218 230 237 / 12%) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgb(218 230 237 / 12%) 0 1px, transparent 1px 28px),
+        linear-gradient(120deg, var(--graphite), var(--steel) 75%, #514338);
+    }
+    h1 {
+      margin: 0 0 .7rem; max-width: 28ch;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 800; line-height: 1.15; letter-spacing: -.02em;
+      text-wrap: balance;
+    }
+    .hero-sub {
+      color: #d5dde0; font-size: .95rem; margin: 0 0 1.5rem;
+      overflow-wrap: anywhere;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+    nav a {
+      color: #edf2f4; font-size: .82rem; font-weight: 500;
+      text-decoration: none; padding: .25rem .7rem;
+      background: rgb(22 28 32 / 60%);
+      border: 1px solid #66757d; border-radius: .3rem;
+      transition: background .15s;
+    }
+    nav a:hover { background: rgba(255,255,255,.1); }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    main { max-width: 1360px; padding: 2rem 1.5rem 4rem; margin: auto; }
+
+    /* ── KPI strip ────────────────────────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: .9rem; margin-bottom: 2.5rem;
+    }
+    .kpi-card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      padding: 1.1rem 1.2rem 1rem;
+      position: relative; overflow: hidden;
+    }
+    .kpi-card::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      border-radius: .75rem .75rem 0 0;
+    }
+    .kpi-card:nth-child(1)::before { background: var(--accent-blue); }
+    .kpi-card:nth-child(2)::before { background: var(--accent-teal); }
+    .kpi-card:nth-child(3)::before { background: var(--accent-orange); }
+    .kpi-card:nth-child(4)::before { background: var(--accent-green); }
+    .kpi-card:nth-child(5)::before { background: var(--accent-violet); }
+    .kpi-card:nth-child(6)::before { background: var(--accent-rose); }
+    .kpi-label { font-size: .78rem; font-weight: 600; color: var(--text-muted); letter-spacing: .04em; text-transform: uppercase; }
+    .kpi-value { font-size: 1.65rem; font-weight: 800; line-height: 1.1; margin-top: .3rem; font-variant-numeric: tabular-nums; }
+
+    /* ── Section headings ─────────────────────────────────── */
+    .section-header {
+      display: flex; align-items: center; gap: .75rem;
+      margin: 2.8rem 0 1.1rem; padding-bottom: .65rem;
+      border-bottom: 2px solid var(--border);
+    }
+    .section-icon {
+      width: 36px; height: 36px; border-radius: .5rem;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .icon-eda        { background: #dbeafe; }
+    .icon-quality    { background: #d1fae5; }
+    .icon-drift      { background: #ede9fe; }
+    .icon-evaluation { background: #fee2e2; }
+    h2 { margin: 0; font-size: 1.15rem; font-weight: 750; letter-spacing: -.01em; }
+    .section-desc { font-size: .82rem; color: var(--text-muted); margin: 0 0 1.4rem; }
+
+    /* ── Chart cards ──────────────────────────────────────── */
+    .chart-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1.4rem;
+    }
+    .chart-card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: .85rem;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .chart-card-header {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .8rem 1.1rem .5rem;
+      border-bottom: 1px solid var(--surface-2);
+    }
+    .chart-badge {
+      font-size: .68rem; font-weight: 700; padding: .18rem .55rem;
+      border-radius: .3rem; letter-spacing: .04em; text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .badge-eda        { background: #dbeafe; color: #1d4ed8; }
+    .badge-quality    { background: #d1fae5; color: #065f46; }
+    .badge-drift      { background: #ede9fe; color: #5b21b6; }
+    .badge-evaluation { background: #fee2e2; color: #991b1b; }
+    .chart-title { font-size: .9rem; font-weight: 650; color: var(--text-main); }
+    .chart-body { padding: .4rem .6rem .3rem; flex: 1; }
+    .chart-body > div { width: 100% !important; }
+
+    /* ── Insight caption ──────────────────────────────────── */
+    .insight-box {
+      margin: 0; padding: .85rem 1.1rem .95rem;
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+    }
+    .insight-row { display: flex; gap: .6rem; align-items: flex-start; }
+    .insight-icon {
+      font-size: 1.1rem; line-height: 1; flex-shrink: 0; margin-top: .05rem;
+    }
+    .insight-text { font-size: .83rem; color: #334155; line-height: 1.55; }
+    .insight-label {
+      font-size: .7rem; font-weight: 700; letter-spacing: .07em;
+      text-transform: uppercase; color: var(--accent-blue);
+      display: block; margin-bottom: .2rem;
+    }
+
+    .analysis-panel { padding: 1rem 1.2rem; }
+    .analysis-panel p { margin: .45rem 0 .8rem; }
+    .analysis-panel .controls { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
+    .analysis-panel label { display: grid; gap: .25rem; min-width: 0; max-width: 100%; }
+    .analysis-panel select {
+      font: inherit; color: var(--text-main); background: var(--surface-1);
+      border: 1px solid #8b9ca3; border-radius: .35rem; padding: .4rem .55rem;
+      max-width: 100%; min-width: 0;
+    }
+    .analysis-panel .table-scroll { overflow-x: auto; }
+    .analysis-panel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .analysis-panel th, .analysis-panel td {
+      border-bottom: 1px solid var(--border); text-align: left;
+      padding: .45rem .6rem; white-space: nowrap;
+    }
+    .analysis-panel thead { background: var(--surface-2); }
+    .sensor-statistics td, .sensor-statistics th[scope="col"] { text-align: right; }
+    .sensor-statistics th:first-child {
+      position: sticky; left: 0; text-align: left; background: var(--surface-1);
+    }
+    .sensor-statistics thead th:first-child { background: var(--surface-2); }
+    #statistics-plot { width: 100%; min-width: 0; margin-top: .75rem; }
+    #statistics-summary { color: #415660; font-size: .9rem; margin: .25rem 0 1.15rem; }
+    .analysis-panel details { margin-top: 1rem; }
+    .analysis-panel details summary { cursor: pointer; font-weight: 650; }
+    #inspection-plot { min-height: 300px; }
+
+    /* ── Responsive ───────────────────────────────────────── */
+    @media (max-width: 680px) {
+      main { padding: 1rem .8rem 3rem; }
+      header { padding: 1.8rem .8rem; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* ── Footer ───────────────────────────────────────────── */
+    footer {
+      text-align: center; font-size: .78rem; color: var(--text-muted);
+      padding: 1.5rem; border-top: 1px solid var(--border);
+      margin-top: 3rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ HERO HEADER ══════════════════════════════════════════ -->
+<header>
+  <h1>{{ page_title }}</h1>
+  <p class="hero-sub">Dataset <strong>{{ dataset }}</strong></p>
+  <nav aria-label="Dashboard sections">
+    <a href="#overview">📊 Overview</a>
+    <a href="#statistics">Statistics</a>
+    {% for section in sections %}<a href="#{{ section.anchor }}">{{ section.icon }} {{ section.title }}</a>{% endfor %}
+    {% if tuning %}<a href="#threshold-tuning">Threshold Tuning</a>{% endif %}
+    {% if investigation %}<a href="#sensor-investigation">Sensor Investigation</a>{% endif %}
+  </nav>
+</header>
+
+<!-- ══ MAIN ═════════════════════════════════════════════════ -->
+<main>
+
+  <!-- KPI strip -->
+  <section id="overview">
+    <div class="kpi-grid">
+      {% for label, value in overview.items() %}
+      <div class="kpi-card">
+        <div class="kpi-label">{{ label }}</div>
+        <div class="kpi-value">{{ value }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="statistics">
+    <div class="section-header"><h2>Statistics</h2></div>
+    <div class="chart-card analysis-panel sensor-statistics">
+      {% if statistics_plot %}
+      <div class="controls">
+        <label>Choose a sensor
+          <select id="statistics-sensor">
+            {% for row in statistics_plot %}<option value="{{ loop.index0 }}">{{ row.sensor }}</option>{% endfor %}
+          </select>
+        </label>
+      </div>
+      <div id="statistics-plot" role="img" aria-label="Number of readings by value"></div>
+      <p id="statistics-summary" aria-live="polite"></p>
+      <script type="application/json" id="statistics-plot-data">{{ statistics_plot | tojson }}</script>
+      {% endif %}
+      {% if statistics_rows %}
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Descriptive statistics by sensor">
+        <table aria-label="Descriptive statistics by sensor">
+          <thead><tr>
+            <th scope="col">Sensor</th>
+            {% for heading in statistics_headers %}<th scope="col">{{ heading }}</th>{% endfor %}
+          </tr></thead>
+          <tbody>
+            {% for sensor, values in statistics_rows %}
+            <tr>
+              <th scope="row">{{ sensor }}</th>
+              {% for value in values %}<td>{{ value }}</td>{% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="section-desc">Statistics use finite readings. Q1 and Q3 are the 25th and 75th percentiles. IQR is their difference. Standard deviation uses the sample formula.</p>
+      {% else %}
+      <p>There are no sensors to summarize.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Chart sections -->
+  {% for section in sections %}
+  <section id="{{ section.anchor }}">
+    <div class="section-header">
+      <div class="section-icon {{ section.icon_class }}">{{ section.icon }}</div>
+      <div>
+        <h2>{{ section.title }}</h2>
+      </div>
+    </div>
+    <p class="section-desc">{{ section.description }}</p>
+    <div class="chart-grid">
+      {% for chart in section.charts %}
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <span class="chart-badge badge-{{ section.anchor }}">{{ section.anchor | upper }}</span>
+          <span class="chart-title">{{ chart.plot_title }}</span>
+        </div>
+        <div class="chart-body">{{ chart.html | safe }}</div>
+        <div class="insight-box">
+          <div class="insight-row">
+            <span class="insight-icon">💡</span>
+            <div class="insight-text">
+              <span class="insight-label">Statistical Insight</span>
+              <em>{{ chart.caption }}</em>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  {% if tuning %}{% include "tuning.html.j2" %}{% endif %}
+  {% if investigation %}{% include "investigation.html.j2" %}{% endif %}
+  {% if statistics_plot %}{% include "statistics_plot.html.j2" %}{% endif %}
+
+</main>
+
+<footer>
+  Generated by <strong>Sensor Data Quality &amp; Drift Assessment Pipeline</strong> &nbsp;·&nbsp; Dataset: {{ dataset }}<br>
+  <span style="color:#94a3b8;font-size:.72rem;">Made with IBM Bob</span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,43 @@
+# ============================================================
+# Sensor Data Quality & Drift Assessment
+# Detection thresholds configuration
+# Dataset: industrial_drift_combined_1000.csv
+# ============================================================
+
+global:
+  # Acceptable value range — applied as a broad safety net for gross outliers.
+  value_range: [-1.0, 1000.0]
+
+  # Maximum percentage of missing values per sensor before it is flagged.
+  missing_tolerance_pct: 5.0
+
+  # Rolling Z-score parameters
+  zscore_window: 50          # Number of rows in the rolling window
+  zscore_threshold: 3.0      # |Z| > this value is flagged as a point anomaly
+
+  # IQR baseline envelope parameters
+  iqr_baseline_pct: 20.0     # First N% of rows used to establish the normal baseline
+  iqr_multiplier: 1.5        # Fence = Q1 - multiplier*IQR  /  Q3 + multiplier*IQR
+
+  # CUSUM mean-shift parameters
+  cusum_sensitivity: 5.0     # Flag when |CUSUM| > sensitivity * rolling_std
+
+# ONLY these columns are treated as physical sensors and passed into ALL
+# analysis phases (EDA, quality, drift, evaluation).
+# Every other numeric column in the file is dropped at ingestion.
+physical_sensors:
+  - Temp_C
+  - Pressure_PSI
+  - Speed_RPM
+
+per_sensor:
+  # Per-sensor range overrides for the physical sensors only.
+
+  Temp_C:
+    value_range: [170.0, 215.0]       # observed: 179.7 – 201.5 °C
+
+  Pressure_PSI:
+    value_range: [20.0, 75.0]         # observed: 30.6 – 59.1 PSI
+
+  Speed_RPM:
+    value_range: [80.0, 140.0]        # observed: 98 – 123 RPM

@@ -1,0 +1,29 @@
+# ============================================================
+# Sensor Data Quality & Drift Assessment
+# Python dependencies
+# Install with: pip install -r requirements.txt
+# Requires Python >= 3.10
+# ============================================================
+
+# ── Core data manipulation ───────────────────────────────────
+pandas>=2.0.0          # DataFrame operations, rolling windows, groupby
+numpy>=1.26.0          # Vectorised numerical computation (Z-score, CUSUM, IQR)
+
+# ── Statistical analysis ─────────────────────────────────────
+scipy>=1.11.0          # Statistical tests (future extension: KS-test, Mann-Whitney)
+
+# ── Visualisation ────────────────────────────────────────────
+plotly>=5.18.0         # Interactive charts embedded in self-contained HTML dashboard
+
+# ── Templating ───────────────────────────────────────────────
+jinja2>=3.1.0          # HTML dashboard template rendering (dashboard.html.j2)
+
+# ── Configuration ────────────────────────────────────────────
+pyyaml>=6.0.0          # Load config/thresholds.yaml
+
+# ── Testing ──────────────────────────────────────────────────
+pytest>=8.0.0          # Test runner for all test_*.py modules
+
+# ── Excel file support ──────────────────────────────────────
+openpyxl>=3.1.0       # .xlsx files
+xlrd>=2.0.1           # .xls files

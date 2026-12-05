@@ -1,0 +1,49 @@
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("statistics-plot-data").textContent);
+  const select = document.getElementById("statistics-sensor");
+  const plot = document.getElementById("statistics-plot");
+  const summary = document.getElementById("statistics-summary");
+  const number = new Intl.NumberFormat("en", {maximumSignificantDigits: 6});
+
+  function render() {
+    const sensor = data[Number(select.value)];
+    const widths = sensor.counts.map((_, index) => sensor.edges[index + 1] - sensor.edges[index]);
+    const readingRanges = sensor.counts.map((_, index) => {
+      if (sensor.constant) return number.format(sensor.median);
+      const first = number.format(sensor.edges[index]);
+      const last = number.format(sensor.edges[index + 1]);
+      return index === sensor.counts.length - 1 ? `${first} to ${last}` : `${first} to under ${last}`;
+    });
+    const median = number.format(sensor.median);
+    const count = sensor.counts.reduce((total, value) => total + value, 0);
+    const bars = {
+      type: "bar", y: sensor.counts, width: widths.map(width => width * 0.92),
+      x: widths.map((width, index) => sensor.edges[index] + width / 2),
+      marker: {color: "#197d72"}, customdata: readingRanges,
+      hovertemplate: "%{customdata}<br>%{y:,} readings<extra></extra>",
+    };
+    const medianLine = {
+      type: "line", x0: sensor.median, x1: sensor.median, y0: 0, y1: 1, yref: "paper",
+      line: {color: "#a54819", dash: "dot", width: 3},
+    };
+    const description = sensor.constant
+      ? `All ${number.format(count)} readings equal ${median}.`
+      : `Taller bars show more readings. The dotted line marks the median (${median}).`;
+    summary.textContent = description;
+    plot.setAttribute("aria-label", `${sensor.sensor} reading counts. ${description}`);
+    Plotly.react(plot, [bars], {
+      autosize: true, height: 265, margin: {l: 60, r: 20, t: 15, b: 52}, showlegend: false,
+      plot_bgcolor: "#f5f9f8", paper_bgcolor: "#ffffff", hovermode: "closest",
+      xaxis: {title: {text: "Sensor reading"}, zeroline: false, tickformat: ".6~g", automargin: true,
+              ...(sensor.constant && {tickvals: [sensor.median]})},
+      yaxis: {title: {text: "Number of readings"}, rangemode: "tozero", tickformat: ",d",
+              gridcolor: "#dbe8e5", automargin: true},
+      shapes: sensor.constant ? [] : [medianLine],
+    }, {responsive: true, displayModeBar: false});
+  }
+
+  select.addEventListener("change", render);
+  render();
+})();
+</script>

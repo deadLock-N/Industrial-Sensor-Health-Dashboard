@@ -1,0 +1,132 @@
+<section id="sensor-investigation">
+  <div class="section-header"><h2>Sensor Investigation</h2></div>
+  <div class="chart-card analysis-panel">
+    <p>Choose a sensor and a flagged reading, or click a row in the timeline’s Individual rows view.</p>
+    <div class="controls">
+      <label>Sensor <select id="inspection-sensor"></select></label>
+      <label>Reading <select id="inspection-reading"></select></label>
+    </div>
+    <p id="inspection-summary" aria-live="polite"></p>
+    <ul id="inspection-reasons"></ul>
+    <div id="inspection-plot" role="img" aria-label="Sensor readings around the selected row"></div>
+  </div>
+</section>
+<script type="application/json" id="inspection-data">{{ investigation | tojson }}</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("inspection-data").textContent);
+  const sensorSelect = document.getElementById("inspection-sensor");
+  const rowSelect = document.getElementById("inspection-reading");
+  const summary = document.getElementById("inspection-summary");
+  const reasons = document.getElementById("inspection-reasons");
+  const figure = document.getElementById("inspection-plot");
+  const panel = document.getElementById("sensor-investigation");
+  const number = new Intl.NumberFormat("en", {maximumSignificantDigits: 6});
+  const format = value => value === null ? "Unavailable" : number.format(value);
+  const rangeFormat = values => values.map(format).join(" to ");
+
+  data.sensors.forEach((sensor, index) => sensorSelect.add(new Option(sensor.name, index)));
+  const sensorFor = () => data.sensors[Number(sensorSelect.value)];
+
+  function showRow(requestedRow) {
+    const sensor = sensorFor();
+    const flaggedRows = Object.keys(sensor.flags).map(Number);
+    const row = requestedRow ?? flaggedRows[0] ?? 0;
+    const options = flaggedRows.includes(row) ? flaggedRows : [...flaggedRows, row].sort((a, b) => a - b);
+    const choices = document.createDocumentFragment();
+    options.forEach(position => {
+      const flag = sensor.flags[position] ? "Flagged" : "Clear";
+      choices.append(new Option(`${data.rows[position]} · ${flag}`, position));
+    });
+    rowSelect.replaceChildren(choices);
+    rowSelect.value = String(row);
+    renderReading();
+  }
+
+  function renderReading() {
+    const sensor = sensorFor();
+    const row = Number(rowSelect.value);
+    const evidence = sensor.flags[row];
+    const value = sensor.readings[row];
+    const reading = evidence?.reading ?? (value === null ? "Missing" : format(value));
+    summary.textContent = `Row ${data.rows[row]} · Reading ${reading} · Recorded label ${data.labels[row]}`;
+    const explanation = {
+      zscore: () => Math.abs(evidence.zscore) === sensor.z_limit
+        ? "Rolling Z-score flagged a change from a constant prior window."
+        : `Rolling Z-score ${format(evidence.zscore)} exceeded the absolute limit of ${format(sensor.z_limit)}.`,
+      iqr: () => `The reading fell outside the IQR limits of ${rangeFormat(sensor.iqr)}.`,
+      cusum: () => `CUSUM reached ${format(evidence.cusum[0])} against an absolute limit of ${format(evidence.cusum[1])}.`,
+      missing: () => "The missing-value rule flagged an absent reading.",
+      range: () => `The reading fell outside the configured range of ${rangeFormat(sensor.range)}.`,
+    };
+    const messages = evidence?.rules.map(rule => explanation[rule]()) ?? ["This sensor was clear on the selected row."];
+    reasons.replaceChildren(...messages.map(message => {
+      const item = document.createElement("li");
+      item.textContent = message;
+      return item;
+    }));
+
+    const start = Math.max(0, row - 15);
+    const end = Math.min(data.rows.length, row + 16);
+    const positions = Array.from({length: end - start}, (_, offset) => start + offset);
+    const hits = positions.filter(position => sensor.flags[position] && sensor.readings[position] !== null);
+    const traces = [{
+      x: positions, y: positions.map(position => sensor.readings[position]),
+      text: positions.map(position => data.rows[position]), type: "scatter", mode: "lines+markers",
+      marker: {size: 5}, line: {color: "#27648a"}, name: "Reading",
+      hovertemplate: "Row %{text}<br>Reading %{y}<extra></extra>",
+    }, {
+      x: hits, y: hits.map(position => sensor.readings[position]), text: hits.map(position => data.rows[position]),
+      type: "scatter", mode: "markers", marker: {color: "#a54819", size: 9, symbol: "diamond"},
+      name: "Flagged reading", hovertemplate: "Flagged row %{text}<br>Reading %{y}<extra></extra>",
+    }];
+    if (sensor.iqr.every(limit => limit !== null)) {
+      sensor.iqr.forEach((limit, index) => traces.push({
+        x: [start, end - 1], y: [limit, limit], type: "scatter", mode: "lines",
+        line: {color: "#657386", dash: "dot"}, name: index === 0 ? "IQR lower limit" : "IQR upper limit",
+        hovertemplate: "%{y}<extra>%{fullData.name}</extra>",
+      }));
+    }
+    const ticks = positions.filter((_, offset) => offset % Math.ceil(positions.length / 5) === 0);
+    Plotly.react(figure, traces, {
+      height: 320, margin: {l: 55, r: 15, t: 15, b: 55},
+      xaxis: {tickmode: "array", tickvals: ticks, ticktext: ticks.map(position => data.rows[position]), automargin: true},
+      yaxis: {title: {text: "Reading"}, automargin: true},
+      legend: {orientation: "h", y: -0.22},
+      shapes: [{type: "line", x0: row, x1: row, y0: 0, y1: 1, yref: "paper",
+                line: {color: "#147760", width: 2}}],
+    }, {responsive: true, displaylogo: false});
+  }
+
+  function handleChartClick(id, action) {
+    const chart = document.getElementById(id);
+    if (chart?.on) chart.on("plotly_click", event => action(event.points[0]));
+  }
+
+  sensorSelect.addEventListener("change", () => showRow());
+  rowSelect.addEventListener("change", renderReading);
+  window.addEventListener("load", () => {
+    handleChartClick("plot-evaluation-timeline", point => {
+      const row = Number(point.x);
+      if (point.data.type !== "heatmap" || !Number.isInteger(row) || row < 0 || row >= data.rows.length) return;
+      if (!sensorFor().flags[row]) {
+        const flaggedSensor = data.sensors.findIndex(sensor => sensor.flags[row]);
+        if (flaggedSensor >= 0) sensorSelect.value = String(flaggedSensor);
+      }
+      showRow(row);
+      panel.scrollIntoView();
+    });
+    handleChartClick("plot-drift-scatter", point => {
+      const index = data.sensors.findIndex(sensor => sensor.name === point.customdata);
+      if (index < 0) return;
+      sensorSelect.value = String(index);
+      showRow();
+      panel.scrollIntoView();
+    });
+    handleChartClick("inspection-plot", point => {
+      if (point.data.name === "Flagged reading") showRow(point.x);
+    });
+  }, {once: true});
+  showRow();
+})();
+</script>

@@ -1,0 +1,48 @@
+<section id="threshold-tuning">
+  <div class="section-header"><h2>Threshold Tuning</h2></div>
+  <div class="chart-card analysis-panel">
+    {% if tuning is string %}
+    <p>{{ tuning }}</p>
+    {% else %}
+    <p>Selected from {{ tuning.candidates }} threshold combinations by F1 on the first {{ tuning.calibration_rows }} rows
+      through {{ tuning.calibration_end }} ({{ tuning.calibration_labeled }} labeled).
+      The table evaluates the last {{ tuning.holdout_rows }} rows from {{ tuning.holdout_start }}
+      ({{ tuning.holdout_labeled }} labeled).</p>
+    <p>Both settings use the same earlier IQR reference and prior-reading windows.
+      The comparison combines the three drift methods. The rest of the dashboard uses the configured settings.</p>
+    <div class="table-scroll" tabindex="0" aria-label="Holdout metrics">
+      <table>
+        <thead><tr>
+          <th>Holdout comparison</th><th>Precision</th><th>Recall</th><th>F1</th>
+          <th>Detected</th><th>False alarms</th><th>Missed</th>
+        </tr></thead>
+        <tbody>
+        {% for name, metrics in [("Configured", tuning.configured), ("Tuned", tuning.tuned)] %}
+          <tr>
+            <th scope="row">{{ name }}</th>
+            {% for metric in [metrics.precision, metrics.recall, metrics.f1] %}
+            <td>{{ "{:.1%}".format(metric) if metric is not none else "N/A" }}</td>
+            {% endfor %}
+            <td>{{ metrics.detected }}</td><td>{{ metrics.false_alarms }}</td><td>{{ metrics.missed }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Selected thresholds by sensor</summary>
+      <div class="table-scroll" tabindex="0" aria-label="Selected thresholds by sensor">
+        <table>
+          <thead><tr><th>Sensor</th><th>Z-score limit</th><th>IQR multiplier</th><th>CUSUM sensitivity</th></tr></thead>
+          <tbody>
+          {% for name, z, iqr, cusum in tuning.thresholds %}
+            <tr><th scope="row">{{ name }}</th><td>{{ "%.4g"|format(z) }}</td>
+              <td>{{ "%.4g"|format(iqr) }}</td><td>{{ "%.4g"|format(cusum) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</section>

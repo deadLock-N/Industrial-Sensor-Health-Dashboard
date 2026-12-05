@@ -1,0 +1,4 @@
+sensor,quality_score,drift_score,missing_rate_pct,range_violation_count,zscore_flag_count,iqr_flag_count,cusum_flag_count,detection_overlap
+Temp_C,100.0,93.7,0.0,0,7,446,937,Y
+Pressure_PSI,100.0,57.49999999999999,0.0,0,9,318,573,Y
+Speed_RPM,100.0,86.4,0.0,0,16,0,864,Y
